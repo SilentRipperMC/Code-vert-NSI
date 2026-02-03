@@ -4,17 +4,17 @@ alphabet = "abcdefghiklmnopqrstuvwxyz"
 
 def creer_grille(cle):
     lettres = []
-    
+
     # Ajout des lettres de la clé en évitant les répétitions
     for l in cle:
         if l not in lettres:
             lettres.append(l)
-    
+
     # ajout des lettres de l'alphabet restantes
     for l in alphabet:
         if l not in lettres:
             lettres.append(l)
-            
+
     #Création de la grille 5x5
     grille = []
     index = 0
@@ -34,19 +34,7 @@ def trouver(grille, lettre):
     for i in range(5):
         for j in range(5):
             if grille[i][j] == lettre:
-                return (i,j)
-
-
-
-# --- Compter les indices et éléments d'une séquence --- #
-
-def compter(sequence):
-    result = []
-    i = 0
-    for elem in sequence:
-        result.append((i, elem))
-        i += 1
-    return result
+                return (i, j)
 
 
 
@@ -58,54 +46,79 @@ def quatre_carres(message, cle1, cle2, cle3, cle4):
     g3 = creer_grille(cle3)
     g4 = creer_grille(cle4)
 
-    # On sauvegarde les positions des 'j' et de la ponctuation pour les remettre à la fin, après avoir tout crypté
-    ponctuation = " ,.’?"
-    positions_specials = [(i, l) for i, l in compter(message) if l == 'j' or l in ponctuation]
-
-    # Retirer les 'j' et la ponctuation du message
-    msg = ''.join([l for l in message if l in alphabet])
+    ponctuation = " ,.''?"
     
-    # S'il reste une lettre seule à la fin on met un x ou un v si c'est déjà un x
-    if len(msg) % 2 == 1:
-        if msg[-1] == "x":
-            msg += "v"
-        else:
-            msg += "x"
+    # Vérifier si le dernier caractère est un spécial
+    last_char = message[-1] if message else ''
+    last_is_special_caractere = (last_char == 'j' or last_char in ponctuation)
+    
+    # Extraire les lettres et enregistrer les positions des caractères spéciaux
+    letters = []
+    caracteres_speciaux = []
+    for char in message:
+        if char == 'j' or char in ponctuation:
+            caracteres_speciaux.append((len(letters), char))
+        elif char in alphabet:
+            letters.append(char)
 
-    # Former les bigrammes
+    # Traiter les doubles et construire la table de correspondance
+    lettres_traitees = []
+    table_correspondance = []
     i = 0
-    bigrammes = []
-    while i < len(msg):
-        a = msg[i]
-        if i+1 < len(msg):
-            b = msg[i+1]
-            if a == b:
-                b = "x"
-                i += 1
-            else:
-                i += 2
+    while i < len(letters):
+        table_correspondance.append(len(lettres_traitees))
+        lettres_traitees.append(letters[i])
+        if i + 1 < len(letters) and letters[i] == letters[i + 1]:
+            lettres_traitees.append('x')
+        i += 1
+    table_correspondance.append(len(lettres_traitees))
+    
+    # Compléter avec une lettre si nombre impair
+    if len(lettres_traitees) % 2 == 1:
+        if lettres_traitees[-1] == 'x':
+            lettres_traitees.append('v')
         else:
-            b = "x"
-            i += 1
-        bigrammes.append(a+b)
+            lettres_traitees.append('x')
+    
+    # Former les bigrammes
+    bigrammes = [''.join(lettres_traitees[i:i+2]) for i in range(0, len(lettres_traitees), 2)]
+    
+    # Encoder les bigrammes
+    encoded = []
+    for bg in bigrammes:
+        l1, c1 = trouver(g1, bg[0])
+        l2, c2 = trouver(g4, bg[1])
+        encoded.append(g2[l1][c2])
+        encoded.append(g3[l2][c1])
+    
+    # Convertir les positions des caractères spéciaux
+    speciaux_apres_traitement = []
+    for i, (letters_before, char) in enumerate(caracteres_speciaux):
+        is_last_special_caractere = (i == len(caracteres_speciaux) - 1) and last_is_special_caractere
+        if letters_before == len(letters) and is_last_special_caractere:
+            proc_pos = len(encoded)
+        else:
+            proc_pos = table_correspondance[letters_before]
+        speciaux_apres_traitement.append((proc_pos, char))
+    
+    # Construire le résultat
+    result = []
+    indice_special = 0
+    for i in range(len(encoded)):
+        while indice_special < len(speciaux_apres_traitement) and speciaux_apres_traitement[indice_special][0] == i:
+            result.append(speciaux_apres_traitement[indice_special][1])
+            indice_special += 1
+        result.append(encoded[i])
+    
+    while indice_special < len(speciaux_apres_traitement):
+        result.append(speciaux_apres_traitement[indice_special][1])
+        indice_special += 1
+    
+    return ''.join(result)
 
-    # Cryptage des bigrammes
-    code_list = []
-    for bigramme in bigrammes:
-        l1,c1 = trouver(g1,bigramme[0])
-        l2,c2 = trouver(g4,bigramme[1])
-        lettre1 = g2[l1][c2]
-        lettre2 = g3[l2][c1]
-        code_list.append(lettre1)
-        code_list.append(lettre2)
 
-    # Remettre les 'j' aux bonnes positions
-    for pos, char in positions_specials:
-        code_list.insert(pos, char)
 
-    #Former le message codé final
-    code = ''.join(code_list)
-    return code
+# --- Programme principal --- #
 
 cle1 = input("Donnez la clé 1 : ")
 cle2 = input("Donnez la clé 2 : ")
